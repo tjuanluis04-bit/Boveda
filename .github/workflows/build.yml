@@ -1,0 +1,53 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm install
+      - run: npx cap add android
+      - name: Ícono, colores y firma estable
+        run: |
+          R=android/app/src/main/res
+          mkdir -p $R/drawable $R/mipmap-anydpi-v26 ~/.android
+          if [ -f debug.keystore ]; then cp debug.keystore ~/.android/debug.keystore; fi
+          sed -i 's/#3F51B5/#0E2B33/;s/#303F9F/#0E2B33/' $R/values/colors.xml
+          find $R -name 'splash.png' -delete
+          cat > $R/drawable/splash.xml <<'X'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#0E2B33"/></shape>
+          X
+          cat > $R/drawable/ic_boveda_bg.xml <<'X'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#0E2B33"/></shape>
+          X
+          cat > $R/drawable/ic_boveda_fg.xml <<'X'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:strokeColor="#D4A84B" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M44,52v-8a10,10 0 0 1 20,0v8"/>
+            <path android:fillColor="#D4A84B" android:pathData="M40,52h28a4,4 0 0 1 4,4v20a4,4 0 0 1 -4,4h-28a4,4 0 0 1 -4,-4v-20a4,4 0 0 1 4,-4z"/>
+            <path android:fillColor="#0E2B33" android:pathData="M50.5,63a3.5,3.5 0 1 0 7,0a3.5,3.5 0 1 0 -7,0z"/>
+            <path android:fillColor="#0E2B33" android:pathData="M52.5,64h3v8h-3z"/>
+          </vector>
+          X
+          for f in ic_launcher ic_launcher_round; do
+            cat > $R/mipmap-anydpi-v26/$f.xml <<'X'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_boveda_bg"/><foreground android:drawable="@drawable/ic_boveda_fg"/></adaptive-icon>
+          X
+          done
+      - run: npx cap sync android
+      - name: Compilar
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boveda-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
