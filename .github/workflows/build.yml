@@ -22,7 +22,12 @@ jobs:
           R=android/app/src/main/res
           mkdir -p $R/drawable $R/mipmap-anydpi-v26 ~/.android
           if [ -f debug.keystore ]; then cp debug.keystore ~/.android/debug.keystore; fi
-          sed -i 's/#3F51B5/#0E2B33/;s/#303F9F/#0E2B33/' $R/values/colors.xml
+          S=$R/values/styles.xml
+          if [ -f $S ]; then
+            cp $S /tmp/styles.bak
+            sed -i '/<style name="AppTheme\.NoActionBar"/a <item name="android:statusBarColor">#0E2B33</item><item name="android:navigationBarColor">#0E2B33</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item>' $S
+            python3 -c "import sys,xml.dom.minidom as m;m.parse(sys.argv[1])" $S || cp /tmp/styles.bak $S
+          fi
           find $R -name 'splash.png' -delete
           cat > $R/drawable/splash.xml <<'X'
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#0E2B33"/></shape>
